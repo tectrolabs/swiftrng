@@ -1,14 +1,18 @@
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Random;
 
 /**
- * Checks the running statistics against direct calculations, and the reading of the device list.
+ * Checks the running statistics against direct calculations, the reading of the device list and the
+ * retrying of a busy device.
  * Run with "./build.sh test".
  */
 public class CoreTest {
 
     private static int failures;
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
         byte[] data = new byte[300_005];
         new Random(42).nextBytes(data);
         Stats stats = new Stats();
@@ -30,6 +34,7 @@ public class CoreTest {
         fourierTransform();
         deviceListing();
         busyDevice();
+        retries();
 
         System.out.println(failures == 0 ? "All checks passed." : failures + " checks failed.");
         System.exit(failures == 0 ? 0 : 1);
@@ -134,6 +139,46 @@ public class CoreTest {
                 "tool failed (exit 255): Could not open serial device: /dev/ttyACM0. ."));
         check("failed health test is not retried", !ByteSource.couldNotOpen(
                 "tool failed (exit 255): Too many failures detected in repetition count test"));
+    }
+
+    private static void retries() throws Exception {
+        Path folder = Files.createTempDirectory("retry-test");
+        Path tool = folder.resolve("swrng");
+        Path runs = folder.resolve("runs");
+        String busy = "echo 'Could not open serial device: stand-in' >&2; exit 255";
+
+        standIn(tool, runs, "[ $(wc -l < '" + runs + "') -le 2 ] && { " + busy + "; }\nhead -c 100 /dev/zero");
+        check("busy twice, then read", read(tool) == 100 && Files.readAllLines(runs).size() == 3);
+
+        standIn(tool, runs, busy);
+        check("busy for good, two retries", read(tool) == -1 && Files.readAllLines(runs).size() == 3);
+
+        standIn(tool, runs, "head -c 100 /dev/zero\n" + busy);
+        check("no retry once data has arrived", read(tool) == -1 && Files.readAllLines(runs).size() == 1);
+
+        Files.delete(tool);
+        Files.delete(runs);
+        Files.delete(folder);
+    }
+
+    private static void standIn(Path tool, Path runs, String body) throws IOException {
+        Files.writeString(tool, "#!/bin/sh\n[ \"$1\" = \"-ld\" ] && exit 0\necho run >> '" + runs + "'\n" + body + "\n");
+        tool.toFile().setExecutable(true);
+        Files.writeString(runs, "");
+    }
+
+    /** The number of bytes read through the stand-in, or -1 if the read ended with an error. */
+    private static int read(Path tool) throws IOException {
+        try (ByteSource source = ByteSource.describedSwiftrng(tool.toFile(), "default", 0, 100, description -> { })) {
+            byte[] buffer = new byte[64];
+            int total = 0;
+            for (int n = source.read(buffer, 64); n >= 0; n = source.read(buffer, 64)) {
+                total += n;
+            }
+            return total;
+        } catch (IOException e) {
+            return -1;
+        }
     }
 
     private static void deviceListing() {

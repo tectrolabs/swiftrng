@@ -23,8 +23,7 @@ interface ByteSource extends AutoCloseable {
 
     /** Whether a tool's message says it never got hold of the device, which another program may be using. */
     static boolean couldNotOpen(String message) {
-        return Pattern.compile("Could not open serial device|could not be found|Could not find any SwiftRNG device"
-                + "|Cannot open device").matcher(message).find();
+        return Pattern.compile("Could not open serial device|could not be found|Could not find any SwiftRNG device").matcher(message).find();
     }
 
     /** The description of one device in a device listing, or null if the listing does not give it. */

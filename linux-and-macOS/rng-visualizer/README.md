@@ -75,9 +75,15 @@ The **SP 800-22** tab runs the fifteen statistical tests of NIST SP 800-22 Rev. 
 **Pass rule.** As NIST does, each statistic is judged on its own:
 
 - enough of its p-values are at least 0.01 (within three standard deviations of 99%);
-- from 55 sequences on, its p-values are evenly spread.
+- from 55 sequences on, its p-values are evenly spread (uniformity p at least 0.0001).
 
-Tests with many statistics (templates, excursions, serial, cumulative sums) may have a few that fall slightly short by chance. These are excused, up to the number independent statistics would reach at a 1% risk. A statistic far outside chance, or a p-value close to zero, fails any test, however many sequences there are. With fewer than 55 sequences only such a result fails; anything less shows **Needs more data**. The statistics of one test are related, so check such a failure again with more data.
+The application adds its own rules for reaching one result per test, so results can differ from the report of NIST's reference software:
+
+- A test with many statistics (templates, excursions, serial, cumulative sums) may have a few that fall slightly short by chance. These are excused, up to the number independent statistics would reach at a 1% risk.
+- A statistic far outside chance, or a single p-value close to zero, fails any test, however many sequences there are.
+- With fewer than 55 sequences only such a result fails; anything less shows **Needs more data**.
+
+The statistics of one test are related, so check a failure of such a test again with more data.
 
 **Data size.** **Limit (MB)** changes to 16 when you open this tab, unless you have set it yourself; press **Start** to read that much. The random excursions tests use only the sequences that qualify, often about half, so a smaller read can leave them without their uniformity check.
 
