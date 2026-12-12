@@ -22,6 +22,9 @@ import javax.swing.WindowConstants;
 
 public final class RngVisualizer {
 
+    private static final double DEFAULT_MB = 4.0;
+    private static final double SP80022_MB = 16.0;
+
     private static final String[] SOURCES = {"SwiftRNG device", "Binary file", "java.util.Random",
             "Biased bits", "Sticky bits", "RANDU (flawed)"};
     private static final String[] SOURCE_KEYS = {"swrng", "file", "random", "biased", "sticky", "randu"};
@@ -33,7 +36,7 @@ public final class RngVisualizer {
     private final JComboBox<String> source = new JComboBox<>(SOURCES);
     private final JComboBox<String> mode = new JComboBox<>(MODES);
     private final JSpinner device = new JSpinner(new SpinnerNumberModel(0, 0, 24, 1));
-    private final JSpinner megabytes = new JSpinner(new SpinnerNumberModel(4.0, 0.001, 1000.0, 1.0));
+    private final JSpinner megabytes = new JSpinner(new SpinnerNumberModel(DEFAULT_MB, 0.001, 1000.0, 1.0));
     private final JSpinner probability = new JSpinner(new SpinnerNumberModel(0.52, 0.0, 1.0, 0.01));
     private final JTextField swrngPath = new JTextField(28);
     private final JTextField filePath = new JTextField(28);
@@ -41,6 +44,7 @@ public final class RngVisualizer {
     private final JButton start = new JButton("Start");
     private final JButton stop = new JButton("Stop");
     private final JLabel status = new JLabel("Choose a source and press Start.");
+    private final JLabel deviceInfo = new JLabel();
     private final Views.View[] views = {new Views.Bitmap(), new Views.Histogram(),
             new Views.Scatter(), new Views.Readout()};
     private final Kaleidoscope kaleidoscope = new Kaleidoscope();
@@ -55,14 +59,18 @@ public final class RngVisualizer {
     private final Views.View spectrumView = new SpectrumView();
     private final Views.View autocorrelation = new Autocorrelation();
     private final Views.View randomWalk = new RandomWalk();
+    private final Sp80022Panel sp80022 = new Sp80022Panel();
 
     private volatile Reader reader;
     private String snapshotFile;
+    private boolean limitChosen;
+    private boolean settingLimit;
 
     private final class Reader extends Thread {
         final Stats stats = new Stats();
         final ByteSource bytes;
         final long limit;
+        final Sp80022Panel.Session nist;
         volatile boolean stopped;
         volatile String outcome;
 
@@ -71,6 +79,7 @@ public final class RngVisualizer {
             setDaemon(true);
             this.bytes = bytes;
             this.limit = limit;
+            this.nist = sp80022.reset(limit);
         }
 
         @Override
@@ -85,6 +94,7 @@ public final class RngVisualizer {
                         break;
                     }
                     stats.add(buffer, n);
+                    nist.add(buffer, n);
                     total += n;
                 }
                 result = stopped ? "Stopped." : total == 0 ? "No data received." : "Done.";
@@ -92,6 +102,7 @@ public final class RngVisualizer {
                 result = stopped ? "Stopped." : e.getMessage();
             } finally {
                 bytes.close();
+                nist.end();
             }
             outcome = result;
         }
@@ -115,6 +126,7 @@ public final class RngVisualizer {
         first.add(megabytes);
         first.add(start);
         first.add(stop);
+        first.add(deviceInfo);
 
         JPanel second = new JPanel(new FlowLayout(FlowLayout.LEFT));
         JLabel swrngLabel = new JLabel("swrng");
@@ -144,6 +156,7 @@ public final class RngVisualizer {
                 c.setVisible(selected == 3 || selected == 4);
             }
             nothing.setVisible(selected == 2 || selected == 5);
+            deviceInfo.setVisible(selected == 0);
             probabilityLabel.setText(selected == 4 ? "P(bit repeats previous)" : "P(bit = 1)");
             second.revalidate();
             second.repaint();
@@ -177,8 +190,21 @@ public final class RngVisualizer {
         demos.addTab("Powerball", powerball);
         demos.addTab("City", city);
         demos.addTab("Night sky", sky);
+        tabs.addTab("SP 800-22", sp80022);
         tabs.addTab("Demos", demos);
         frame.add(tabs, BorderLayout.CENTER);
+        megabytes.addChangeListener(e -> limitChosen |= !settingLimit);
+        tabs.addChangeListener(e -> {
+            try {
+                megabytes.commitEdit();
+            } catch (java.text.ParseException ignored) {
+            }
+            if (!limitChosen) {
+                settingLimit = true;
+                megabytes.setValue(tabs.getSelectedComponent() == sp80022 ? SP80022_MB : DEFAULT_MB);
+                settingLimit = false;
+            }
+        });
         frame.add(footer, BorderLayout.SOUTH);
         frame.setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
 
@@ -196,7 +222,53 @@ public final class RngVisualizer {
             }
         });
         stop.setEnabled(false);
+        device.addChangeListener(e -> {
+            forgetDevice();
+            showDevice();
+        });
+        source.addActionListener(e -> showDevice());
+        swrngPath.addActionListener(e -> showDevice());
+        swrngPath.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            @Override
+            public void insertUpdate(javax.swing.event.DocumentEvent e) {
+                forgetDevice();
+            }
+
+            @Override
+            public void removeUpdate(javax.swing.event.DocumentEvent e) {
+                forgetDevice();
+            }
+
+            @Override
+            public void changedUpdate(javax.swing.event.DocumentEvent e) {
+                forgetDevice();
+            }
+        });
         new Timer(150, e -> refresh()).start();
+    }
+
+    private void forgetDevice() {
+        if (reader == null) {
+            deviceInfo.setText("");
+        }
+    }
+
+    private void showDevice() {
+        if (reader != null || source.getSelectedIndex() != 0) {
+            return;
+        }
+        File executable = new File(swrngPath.getText());
+        int number = (Integer) device.getValue();
+        Thread query = new Thread(() -> {
+            String found = ByteSource.describe(executable, number, () -> reader == null);
+            SwingUtilities.invokeLater(() -> {
+                if (reader == null && number == (Integer) device.getValue()) {
+                    deviceInfo.setText(found == null ? "" : found);
+                }
+            });
+        }, "device-info");
+        query.setDaemon(true);
+        query.start();
     }
 
     private static File defaultSwrng() {
@@ -228,8 +300,9 @@ public final class RngVisualizer {
             switch (source.getSelectedIndex()) {
                 case 0:
                     String flag = ((String) mode.getSelectedItem()).split(" ")[0];
-                    bytes = ByteSource.swiftrng(new File(swrngPath.getText()), flag,
-                            (Integer) device.getValue(), limit);
+                    bytes = ByteSource.describedSwiftrng(new File(swrngPath.getText()), flag,
+                            (Integer) device.getValue(), limit,
+                            text -> SwingUtilities.invokeLater(() -> deviceInfo.setText(text)));
                     break;
                 case 1:
                     bytes = ByteSource.file(new File(filePath.getText()));
@@ -247,6 +320,7 @@ public final class RngVisualizer {
                     bytes = ByteSource.randu();
                     break;
             }
+            deviceInfo.setText("");
             maze.reset();
             powerball.reset();
             city.reset();
@@ -291,8 +365,20 @@ public final class RngVisualizer {
             status.setText(outcome.replace('\n', ' '));
             stop.setEnabled(false);
             reader = null;
+            if (deviceInfo.getText().isEmpty()) {
+                showDevice();
+            }
             if (snapshotFile != null) {
-                saveSnapshotAndExit(snapshot, outcome);
+                Timer wait = new Timer(500, null);
+                wait.addActionListener(e -> {
+                    if (sp80022.idle()) {
+                        wait.stop();
+                        sp80022.summarize();
+                        saveSnapshotAndExit(snapshot, outcome);
+                    }
+                });
+                wait.setInitialDelay(800);
+                wait.start();
             }
         }
     }
@@ -335,6 +421,7 @@ public final class RngVisualizer {
                 + "  --spectrum        open on the spectrum tab\n"
                 + "  --autocorrelation open on the autocorrelation tab\n"
                 + "  --walk            open on the random walk tab\n"
+                + "  --sts             open on the SP 800-22 tests tab\n"
                 + "  --start           start reading immediately\n"
                 + "  --snapshot PNG    read, save the window as an image, print statistics and exit");
     }
@@ -374,6 +461,10 @@ public final class RngVisualizer {
             }
             if (option.equals("--walk")) {
                 tabs.setSelectedComponent(randomWalk);
+                continue;
+            }
+            if (option.equals("--sts")) {
+                tabs.setSelectedComponent(sp80022);
                 continue;
             }
             if (option.equals("--city")) {
@@ -464,6 +555,8 @@ public final class RngVisualizer {
             app.frame.setVisible(true);
             if (autoStart) {
                 app.start();
+            } else {
+                app.showDevice();
             }
         });
     }

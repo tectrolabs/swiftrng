@@ -16,6 +16,8 @@ Reading from a device needs the `swrng` utility, and `swrawrandom` for the raw n
 
 ## Sources
 
+With the device source, the model, version and serial number reported by `swrng -ld` are shown next to the **Stop** button.
+
 | Source | What it is for |
 | --- | --- |
 | SwiftRNG device | Modes: `default` (software post-processing as the kit chooses for the model: SHA-256 for SwiftRNG and LE, none for Pro and Zn), `sha256`, `sha512`, `xorshift64`, `nopp` (`swrng -dpp`, for device version 1.2 or newer) and `noise0`, `noise1` (raw bytes from one noise source with `swrawrandom`, with no processing or tests). |
@@ -65,6 +67,23 @@ The **Spectrum** tab shows the power spectrum of the bits, averaged over blocks 
 The **Autocorrelation** tab compares every bit with the bit 1 to 128 places earlier and shows each correlation in standard deviations. Random data stays within the red ±3.6 lines, apart from a rare chance excursion.
 
 The **Random walk** tab steps up for each one bit and down for each zero bit. A fair walk mostly stays within three times the square root of the number of steps; bias makes it drift away steadily.
+
+## SP 800-22 tests
+
+The **SP 800-22** tab runs the fifteen statistical tests of NIST SP 800-22 Rev. 1a on consecutive sequences of 1,000,000 bits, with the parameters of the NIST reference software. It starts when the tab is first opened after **Start**, keeps the first 200 sequences and uses up to four processor cores.
+
+**Pass rule.** As NIST does, each statistic is judged on its own:
+
+- enough of its p-values are at least 0.01 (within three standard deviations of 99%);
+- from 55 sequences on, its p-values are evenly spread.
+
+Tests with many statistics (templates, excursions, serial, cumulative sums) may have a few that fall slightly short by chance. These are excused, up to the number independent statistics would reach at a 1% risk. A statistic far outside chance, or a p-value close to zero, still fails the test. The statistics of one test are related, so check such a failure again with more data.
+
+**Data size.** **Limit (MB)** changes to 16 when you open this tab, unless you have set it yourself; press **Start** to read that much. The random excursions tests use only the sequences that qualify, often about half, so a smaller read can leave them without their uniformity check.
+
+`./build.sh test` checks the tests and the pass rule.
+
+On the first million bits of *e*, the results match the examples in the NIST publication, except that the overlapping template and linear complexity tests use exact probabilities where the publication's examples used older or rounded ones. Passing is not proof of randomness or NIST certification. SP 800-22 tests output data; it does not measure the entropy of a noise source, which is the subject of SP 800-90B.
 
 ## Demos
 

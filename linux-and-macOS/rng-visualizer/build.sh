@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds build/rng-visualizer.jar. "./build.sh run [options]" also starts it.
+# Builds build/rng-visualizer.jar. "./build.sh run [options]" also starts it, "./build.sh test" tests it.
 set -e
 root=$(cd "$(dirname "$0")" && pwd)
 
@@ -48,6 +48,13 @@ mkdir "$work/classes"
 mv -f "$work/app.jar" "$root/build/rng-visualizer.jar"
 rm -rf "$work"
 echo "Built $root/build/rng-visualizer.jar with $JDK"
+
+if [ "$1" = "test" ]; then
+    rm -rf "$root/build/test"
+    mkdir -p "$root/build/test"
+    "$JDK/bin/javac" -encoding UTF-8 -cp "$root/build/rng-visualizer.jar" -d "$root/build/test" "$root"/tests/*.java
+    exec "$JDK/bin/java" -Djava.awt.headless=true -cp "$root/build/rng-visualizer.jar:$root/build/test" Sp80022Test
+fi
 
 if [ "$1" = "run" ]; then
     shift

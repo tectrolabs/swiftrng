@@ -6,11 +6,102 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** A stream of bytes to visualize. read() blocks and returns -1 at the end of the data. */
 interface ByteSource extends AutoCloseable {
 
     int RAW_BLOCK = 16000;
+
+    Object DEVICE_LOCK = new Object();
+
+    /** Model, version and serial number of a device as reported by "swrng -ld", or null if unavailable. */
+    static String describe(File swrng, int device, BooleanSupplier wanted) {
+        synchronized (DEVICE_LOCK) {
+            if (!wanted.getAsBoolean()) {
+                return null;
+            }
+            Process process = null;
+            try {
+                process = new ProcessBuilder(swrng.getAbsolutePath(), "-ld")
+                        .redirectErrorStream(true).start();
+                if (!process.waitFor(20, TimeUnit.SECONDS)) {
+                    return null;
+                }
+                Matcher line = Pattern.compile("\\{DevNum=" + device
+                                + " DevModel=(\\S+) DevVer=(\\S+) DevS/N=([^\\s}]+)\\}")
+                        .matcher(new String(process.getInputStream().readAllBytes()));
+                return line.find() ? line.group(1) + ", version " + line.group(2) + ", S/N " + line.group(3) : null;
+            } catch (IOException e) {
+                return null;
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return null;
+            } finally {
+                if (process != null) {
+                    process.destroy();
+                }
+            }
+        }
+    }
+
+    /** Looks again for a moment if nothing is found, since a read just stopped may not have let go yet. */
+    static String describeAfterStop(File swrng, int device) {
+        String found = null;
+        for (int attempt = 0; found == null && attempt < 3; attempt++) {
+            if (attempt > 0) {
+                try {
+                    Thread.sleep(200);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+            }
+            found = describe(swrng, device, () -> true);
+        }
+        return found;
+    }
+
+    /** Like swiftrng(), but first reports the device's description, while the device is still free. */
+    static ByteSource describedSwiftrng(File swrng, String mode, int device, long byteCount,
+            Consumer<String> description) throws IOException {
+        tool(swrng, mode);
+        return new ByteSource() {
+            private ByteSource source;
+            private boolean closed;
+
+            @Override
+            public int read(byte[] buffer, int length) throws IOException {
+                ByteSource current;
+                synchronized (this) {
+                    current = source;
+                }
+                if (current == null) {
+                    String found = describeAfterStop(swrng, device);
+                    description.accept(found == null ? "" : found);
+                    synchronized (this) {
+                        if (closed) {
+                            return -1;
+                        }
+                        source = current = swiftrng(swrng, mode, device, byteCount);
+                    }
+                }
+                return current.read(buffer, length);
+            }
+
+            @Override
+            public synchronized void close() {
+                closed = true;
+                if (source != null) {
+                    source.close();
+                }
+            }
+        };
+    }
 
     int read(byte[] buffer, int length) throws IOException;
 
@@ -109,14 +200,21 @@ interface ByteSource extends AutoCloseable {
         };
     }
 
-    /** Runs swrng, or swrawrandom for the raw noise modes, and reads the bytes it produces. */
-    static ByteSource swiftrng(File swrng, String mode, int device, long byteCount) throws IOException {
-        boolean noise = mode.startsWith("noise");
-        File executable = noise ? new File(swrng.getAbsoluteFile().getParentFile(), "swrawrandom") : swrng;
+    /** The program that serves a mode, which has to exist. */
+    static File tool(File swrng, String mode) throws IOException {
+        File executable = mode.startsWith("noise")
+                ? new File(swrng.getAbsoluteFile().getParentFile(), "swrawrandom") : swrng;
         if (!executable.isFile() || !executable.canExecute()) {
             throw new IOException(executable.getName() + " not found at " + executable.getAbsolutePath()
                     + " (build it in linux-and-macOS/swrng)");
         }
+        return executable;
+    }
+
+    /** Runs swrng, or swrawrandom for the raw noise modes, and reads the bytes it produces. */
+    static ByteSource swiftrng(File swrng, String mode, int device, long byteCount) throws IOException {
+        boolean noise = mode.startsWith("noise");
+        File executable = tool(swrng, mode);
         List<String> command = new ArrayList<>();
         if (noise) {
             long blocks = (byteCount + RAW_BLOCK - 1) / RAW_BLOCK;
