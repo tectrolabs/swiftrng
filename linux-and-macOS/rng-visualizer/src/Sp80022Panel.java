@@ -322,11 +322,10 @@ final class Sp80022Panel extends JPanel {
         int allowed = each == 1 ? 0 : byChance(each, sequences, (int) Math.ceil(needed * sequences));
         String detail = each > 1 && low > 0 ? ", " + low + " of " + each + " low" : "";
         boolean few = sequences < UNIFORMITY_SEQUENCES;
-        boolean outlier = gross && (each > 1 || few);
-        if (outlier && low == 0) {
+        if (gross && low == 0) {
             detail = ", one p near 0";
         }
-        String verdict = outlier ? FAIL : low <= allowed ? "Pass" : few ? "Needs more data" : FAIL;
+        String verdict = gross ? FAIL : low <= allowed ? "Pass" : few ? "Needs more data" : FAIL;
         row[6] = verdict + detail;
     }
 }

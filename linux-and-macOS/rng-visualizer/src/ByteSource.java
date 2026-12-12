@@ -19,6 +19,14 @@ interface ByteSource extends AutoCloseable {
 
     Object DEVICE_LOCK = new Object();
 
+    int OPEN_RETRIES = 2;
+
+    /** Whether a tool's message says it never got hold of the device, which another program may be using. */
+    static boolean couldNotOpen(String message) {
+        return Pattern.compile("Could not open serial device|could not be found|Could not find any SwiftRNG device"
+                + "|Cannot open device").matcher(message).find();
+    }
+
     /** The description of one device in a device listing, or null if the listing does not give it. */
     static String parseDevice(String listing, int device) {
         Matcher line = Pattern.compile("\\{DevNum=" + device
@@ -78,6 +86,8 @@ interface ByteSource extends AutoCloseable {
         return new ByteSource() {
             private ByteSource source;
             private boolean closed;
+            private boolean delivered;
+            private int retries;
 
             @Override
             public int read(byte[] buffer, int length) throws IOException {
@@ -95,7 +105,31 @@ interface ByteSource extends AutoCloseable {
                         source = current = swiftrng(swrng, mode, device, byteCount);
                     }
                 }
-                return current.read(buffer, length);
+                while (true) {
+                    try {
+                        int count = current.read(buffer, length);
+                        delivered |= count > 0;
+                        return count;
+                    } catch (IOException e) {
+                        if (delivered || retries == OPEN_RETRIES || !couldNotOpen(e.getMessage())) {
+                            throw e;
+                        }
+                        retries++;
+                        current.close();
+                        try {
+                            Thread.sleep(700);
+                        } catch (InterruptedException interrupted) {
+                            Thread.currentThread().interrupt();
+                            return -1;
+                        }
+                        synchronized (this) {
+                            if (closed) {
+                                return -1;
+                            }
+                            source = current = swiftrng(swrng, mode, device, byteCount);
+                        }
+                    }
+                }
             }
 
             @Override

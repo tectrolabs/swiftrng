@@ -29,6 +29,7 @@ public class CoreTest {
         randomWalk(data, snapshot);
         fourierTransform();
         deviceListing();
+        busyDevice();
 
         System.out.println(failures == 0 ? "All checks passed." : failures + " checks failed.");
         System.exit(failures == 0 ? 0 : 1);
@@ -126,6 +127,13 @@ public class CoreTest {
             worst = Math.max(worst, Math.max(Math.abs(a - real[k]), Math.abs(b - imaginary[k])));
         }
         check("Fourier transform", worst < 1e-9);
+    }
+
+    private static void busyDevice() {
+        check("busy device is worth another try", ByteSource.couldNotOpen(
+                "tool failed (exit 255): Could not open serial device: /dev/ttyACM0. ."));
+        check("failed health test is not retried", !ByteSource.couldNotOpen(
+                "tool failed (exit 255): Too many failures detected in repetition count test"));
     }
 
     private static void deviceListing() {

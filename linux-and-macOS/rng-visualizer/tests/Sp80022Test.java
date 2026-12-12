@@ -104,6 +104,10 @@ public class Sp80022Test {
         verdict("short read, 3 of 8 low", 8, 0, (t, i, s, r) -> t == 0 && s < 3 ? 0.005 : fine(r), "FAIL");
         verdict("short read, one p-value near zero", 8, 0, (t, i, s, r) -> t == 0 && s == 0 ? 1e-9 : fine(r), "FAIL");
         verdict("full read, 5 of 57 low", 57, 0, (t, i, s, r) -> t == 0 && s < 5 ? 0.005 : fine(r), "FAIL");
+        for (int sequences : new int[] {54, 55, 128}) {
+            verdict("one p-value near zero among " + sequences, sequences, 0,
+                    (t, i, s, r) -> t == 0 && s == 0 ? 1e-9 : fine(r), "FAIL, one p near 0");
+        }
     }
 
     private static void shortReads() throws Exception {
