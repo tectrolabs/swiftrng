@@ -184,7 +184,7 @@ final class Sp80022Panel extends JPanel {
         add(status, BorderLayout.NORTH);
         add(new JScrollPane(table), BorderLayout.CENTER);
         JLabel note = new JLabel("<html>Each statistic needs enough p-values of at least 0.01 and, from 55 sequences on, an even "
-                + "spread (uniformity p at least 0.0001).<br>A test with many statistics may have a few slightly low by chance, but none far below.<br>Repeat a narrow failure of the Fourier test: SP 800-22 assumes an inexact variance for it.<br>Good data fails a "
+                + "spread (uniformity p at least 0.0001).<br>A test with many statistics may have a few slightly low by chance, but none far below.<br>Repeat a narrow failure of the Fourier test: SP 800-22 assumes an inexact variance for it.<br>Below 55 sequences only a result far outside chance fails.<br>Good data fails a "
                 + "single p-value about 1% of the time, so judge on 55 sequences or more (7 MB; 16 MB for the random excursions tests).<br>Passing does not "
                 + "prove randomness and is not NIST certification.</html>");
         note.setBorder(BorderFactory.createEmptyBorder(8, 6, 4, 6));
@@ -321,10 +321,12 @@ final class Sp80022Panel extends JPanel {
                 : String.format("%.4f%s", worst, each > 1 ? " (lowest)" : "");
         int allowed = each == 1 ? 0 : byChance(each, sequences, (int) Math.ceil(needed * sequences));
         String detail = each > 1 && low > 0 ? ", " + low + " of " + each + " low" : "";
-        boolean outlier = gross && each > 1;
+        boolean few = sequences < UNIFORMITY_SEQUENCES;
+        boolean outlier = gross && (each > 1 || few);
         if (outlier && low == 0) {
             detail = ", one p near 0";
         }
-        row[6] = (low <= allowed && !outlier ? "Pass" : FAIL) + detail;
+        String verdict = outlier ? FAIL : low <= allowed ? "Pass" : few ? "Needs more data" : FAIL;
+        row[6] = verdict + detail;
     }
 }

@@ -99,6 +99,11 @@ public class Sp80022Test {
         verdict("one template always low", 57, 6, (t, i, s, r) -> t == 6 && i == 0 ? 0.001 : fine(r), "FAIL");
         verdict("four templates slightly low", 57, 6,
                 (t, i, s, r) -> t == 6 && i < 4 && s < 3 ? 0.005 : fine(r), "Pass, 4 of 148 low");
+        verdict("short read, one of 8 low", 8, 0, (t, i, s, r) -> t == 0 && s == 0 ? 0.005 : fine(r),
+                "Needs more data");
+        verdict("short read, 3 of 8 low", 8, 0, (t, i, s, r) -> t == 0 && s < 3 ? 0.005 : fine(r), "FAIL");
+        verdict("short read, one p-value near zero", 8, 0, (t, i, s, r) -> t == 0 && s == 0 ? 1e-9 : fine(r), "FAIL");
+        verdict("full read, 5 of 57 low", 57, 0, (t, i, s, r) -> t == 0 && s < 5 ? 0.005 : fine(r), "FAIL");
     }
 
     private static void shortReads() throws Exception {
