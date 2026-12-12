@@ -34,7 +34,8 @@ find_jdk() {
 
 JDK=$(find_jdk)
 if [ -z "$JDK" ]; then
-    echo "No JDK found. Install one (for example: brew install openjdk) or set JAVA_HOME." >&2
+    echo "No JDK found. Install one or set JAVA_HOME. To install: sudo apt install default-jdk (Ubuntu, Debian)," >&2
+    echo "brew install openjdk (macOS) or pkg install openjdk17 (FreeBSD)." >&2
     exit 1
 fi
 
