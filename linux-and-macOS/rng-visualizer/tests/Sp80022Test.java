@@ -23,6 +23,7 @@ public class Sp80022Test {
         referenceValues();
         verdicts();
         shortReads();
+        stopping();
         System.out.println(failures == 0 ? "All checks passed." : failures + " checks failed.");
         System.exit(failures == 0 ? 0 : 1);
     }
@@ -127,6 +128,34 @@ public class Sp80022Test {
         panel.summarize();
         String got = ((javax.swing.JLabel) field(panel, "status")).getText();
         check(got.contains(expected) && (bytes < 16_000_000 || !got.contains("only")), name, got);
+    }
+
+    private static void stopping() throws Exception {
+        Sp80022Panel panel = new Sp80022Panel();
+        Sp80022Panel.Session session = panel.reset(16_000_000);
+        byte[] data = new byte[2_000_000];
+        new Random(3).nextBytes(data);
+        session.add(data, data.length);
+        session.activate();
+        check(!panel.idle(), "tests running", "");
+        panel.stopTests();
+        for (int waited = 0; !panel.idle() && waited < 600; waited++) {
+            Thread.sleep(100);
+        }
+        panel.summarize();
+        String got = ((javax.swing.JLabel) field(panel, "status")).getText();
+        check(panel.idle() && got.contains("Stopped") && !got.contains("Working"), "Stop ends the tests", got);
+
+        session = panel.reset(16_000_000);
+        session.add(new byte[250_000], 250_000);
+        session.activate();
+        session.end();
+        for (int waited = 0; !panel.idle() && waited < 600; waited++) {
+            Thread.sleep(100);
+        }
+        panel.stopTests();
+        got = ((javax.swing.JLabel) field(panel, "status")).getText();
+        check(got.contains("This read gave only 2;"), "short read still noted after Stop", got);
     }
 
     private static double fine(Random random) {

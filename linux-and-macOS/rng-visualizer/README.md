@@ -70,7 +70,7 @@ The **Random walk** tab steps up for each one bit and down for each zero bit. A 
 
 ## SP 800-22 tests
 
-The **SP 800-22** tab runs the fifteen statistical tests of NIST SP 800-22 Rev. 1a on consecutive sequences of 1,000,000 bits, with the parameters of the NIST reference software. It starts when the tab is first opened after **Start**, keeps the first 200 sequences and uses up to four processor cores.
+The **SP 800-22** tab runs the fifteen statistical tests of NIST SP 800-22 Rev. 1a on consecutive sequences of 1,000,000 bits, with the parameters of the NIST reference software. It starts when the tab is first opened after **Start**, keeps the first 200 sequences and uses up to four processor cores. The tests usually run on well after the data has been read. **Stop** ends the read while data is arriving, and the tests carry on with what arrived; pressed after that, it ends the tests and keeps the results so far.
 
 **Pass rule.** As NIST does, each statistic is judged on its own:
 

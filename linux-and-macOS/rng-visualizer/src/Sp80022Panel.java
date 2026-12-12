@@ -53,12 +53,13 @@ final class Sp80022Panel extends JPanel {
         private int finished;
         private boolean active;
         private boolean cancelled;
+        private boolean stopped;
         private String error;
         private long limit;
         private boolean ended;
 
         synchronized void add(byte[] data, int length) {
-            for (int at = 0; at < length && accepted < MAX_SEQUENCES; ) {
+            for (int at = 0; at < length && accepted < MAX_SEQUENCES && !stopped; ) {
                 int count = Math.min(length - at, SEQUENCE_BYTES - filled);
                 System.arraycopy(data, at, pending, filled, count);
                 filled += count;
@@ -84,6 +85,13 @@ final class Sp80022Panel extends JPanel {
             startWorkers();
         }
 
+        /** Leaves out every sequence whose test has not begun; the results so far are kept. */
+        synchronized void stop() {
+            stopped = true;
+            waiting.clear();
+            waitingNumbers.clear();
+        }
+
         synchronized void cancel() {
             cancelled = true;
             waiting.clear();
@@ -105,7 +113,7 @@ final class Sp80022Panel extends JPanel {
 
         private void test(byte[] sequence, int number) {
             synchronized (this) {
-                if (cancelled) {
+                if (cancelled || stopped) {
                     running--;
                     return;
                 }
@@ -210,6 +218,11 @@ final class Sp80022Panel extends JPanel {
         return session.idle();
     }
 
+    void stopTests() {
+        session.stop();
+        summarize();
+    }
+
     void summarize() {
         synchronized (session) {
             for (int test = 0; test < Sp80022.NAMES.length; test++) {
@@ -224,11 +237,12 @@ final class Sp80022Panel extends JPanel {
                 status.setText(String.format("Sequences tested: %d of %d read%s.%s", session.finished,
                         session.accepted,
                         session.accepted == MAX_SEQUENCES ? " (only the first " + MAX_SEQUENCES + " are tested)" : "",
-                        session.finished < session.accepted ? "  Working\u2026" : ""));
-                if (session.ended && session.accepted < FULL_CHECK_SEQUENCES) {
+                        session.finished == session.accepted ? ""
+                                : session.stopped ? "  Stopped; the rest were not tested." : "  Working\u2026"));
+                if (!(session.stopped && session.finished < session.accepted) && session.ended && session.accepted < FULL_CHECK_SEQUENCES) {
                     status.setText(status.getText() + String.format("  This read gave only %d; every check needs "
                             + "about %d (16 MB).", session.accepted, FULL_CHECK_SEQUENCES));
-                } else if (!session.ended && session.limit > 0 && session.limit < FULL_CHECK_BYTES) {
+                } else if (!session.stopped && !session.ended && session.limit > 0 && session.limit < FULL_CHECK_BYTES) {
                     status.setText(status.getText() + String.format("  This read is limited to %s MB; set 16 and "
                             + "press Start for every check.", trimmed(session.limit / 1e6)));
                 }
