@@ -53,7 +53,8 @@ if [ "$1" = "test" ]; then
     rm -rf "$root/build/test"
     mkdir -p "$root/build/test"
     "$JDK/bin/javac" -encoding UTF-8 -cp "$root/build/rng-visualizer.jar" -d "$root/build/test" "$root"/tests/*.java
-    exec "$JDK/bin/java" -Djava.awt.headless=true -cp "$root/build/rng-visualizer.jar:$root/build/test" Sp80022Test
+    "$JDK/bin/java" -Djava.awt.headless=true -cp "$root/build/rng-visualizer.jar:$root/build/test" Sp80022Test
+    exec "$JDK/bin/java" -cp "$root/build/rng-visualizer.jar:$root/build/test" CoreTest
 fi
 
 if [ "$1" = "run" ]; then

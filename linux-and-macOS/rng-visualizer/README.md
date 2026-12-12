@@ -42,7 +42,7 @@ The **Kaleidoscope** tab draws one mirrored pattern of petals, glass shards, cur
 
 The **Maze walker** tab is a race between two bugs, Mint and Coral. Dots are worth 1 point and the five gems 10, and the two swirling portals lead to each other. The maze, the positions of gems and portals and every turn come from the bytes; a bug turns back only at dead ends. When the maze is cleared the higher score wins and a new maze follows. **Pause** freezes the race. Like the kaleidoscope, it is not a test.
 
-The **Powerball** tab picks five different numbers from 1 to 69 and a Powerball from 1 to 26, using rejection sampling so that uniform bytes make every number equally likely. **Start** makes a draw and **Draw again** makes another from the following bytes. The tumbling drum, confetti and lights are decoration driven by `java.util.Random`; only the drawn numbers come from the stream. It is for fun: random picks do not change the odds, and the app is not affiliated with any lottery.
+The **Number draw** tab picks five different numbers from 1 to 69 and a bonus number from 1 to 26, using rejection sampling so that uniform bytes make every number equally likely. **Start** makes a draw and **Draw again** makes another from the following bytes. The tumbling drum, confetti and lights are decoration driven by `java.util.Random`; only the drawn numbers come from the stream. It is for fun: random picks do not change the odds, and the app is not affiliated with any lottery.
 
 The **City** tab is an animated street: buildings, planes, cars, buses, trucks and people with balloons, umbrellas and dogs. Their number, colors, sizes and speeds come from the bytes. **Start** makes a new city and **New city** builds another from 1,000 bytes not used yet. It is not a test.
 
@@ -81,13 +81,15 @@ Tests with many statistics (templates, excursions, serial, cumulative sums) may 
 
 **Data size.** **Limit (MB)** changes to 16 when you open this tab, unless you have set it yourself; press **Start** to read that much. The random excursions tests use only the sequences that qualify, often about half, so a smaller read can leave them without their uniformity check.
 
-`./build.sh test` checks the tests and the pass rule.
+The Fourier transform test is known to assume an inexact variance (see [Revisiting the DFT Test in the NIST SP 800-22 Randomness Test Suite](https://scitepress.org/publishedPapers/2023/116263/pdf/index.html)), so repeat a narrow failure of that row before drawing a conclusion.
+
+`./build.sh test` checks the SP 800-22 tests, the pass rule, the other statistics and the reading of the device list.
 
 On the first million bits of *e*, the results match the examples in the NIST publication, except that the overlapping template and linear complexity tests use exact probabilities where the publication's examples used older or rounded ones. Passing is not proof of randomness or NIST certification. SP 800-22 tests output data; it does not measure the entropy of a noise source, which is the subject of SP 800-90B.
 
 ## Demos
 
-The **Kaleidoscope**, **Maze walker**, **Powerball**, **City** and **Night sky** tabs are grouped under **Demos**. They are pictures and games driven by the bytes, for showing the device off rather than for checking randomness.
+The **Kaleidoscope**, **Maze walker**, **Number draw**, **City** and **Night sky** tabs are grouped under **Demos**. They are pictures and games driven by the bytes, for showing the device off rather than for checking randomness.
 
 ## Command line options
 

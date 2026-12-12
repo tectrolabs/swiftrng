@@ -19,8 +19,8 @@ import javax.swing.JButton;
 import javax.swing.JPanel;
 import javax.swing.Timer;
 
-/** Picks Powerball numbers from the bytes: five of 1 to 69, and one Powerball of 1 to 26. */
-final class Powerball extends Views.View {
+/** Picks numbers from the bytes: five different ones of 1 to 69, and a bonus number of 1 to 26. */
+final class NumberDraw extends Views.View {
 
     static final int BYTES_NEEDED = 64;
     private static final int HISTORY = 8;
@@ -38,8 +38,8 @@ final class Powerball extends Views.View {
     private boolean started;
     private int count;
 
-    Powerball() {
-        super("Powerball number picker");
+    NumberDraw() {
+        super("Number draw: five of 1 to 69 and a bonus of 1 to 26");
         setLayout(new BorderLayout());
         JPanel buttons = new JPanel(new FlowLayout());
         buttons.add(again);
@@ -167,7 +167,7 @@ final class Powerball extends Views.View {
         return cursor >= data.bytes ? -1 : data.recent[(int) (cursor++ - start)] & 0xff;
     }
 
-    /** Returns five sorted white balls followed by the Powerball, or null if the bytes run out. */
+    /** Returns five sorted white balls followed by the bonus ball, or null if the bytes run out. */
     static int[] draw(IntSupplier bytes) {
         int[] numbers = new int[6];
         boolean[] taken = new boolean[70];
@@ -278,7 +278,7 @@ final class Powerball extends Views.View {
         }
         for (int i = 1; i < draws.size() && y < stage - 36; i++, y += 19) {
             int[] n = draws.get(i);
-            centered(g, String.format("#%-3d %2d %2d %2d %2d %2d  PB %2d", count - i,
+            centered(g, String.format("#%-3d %2d %2d %2d %2d %2d  + %2d", count - i,
                     n[0], n[1], n[2], n[3], n[4], n[5]), width, y);
         }
 

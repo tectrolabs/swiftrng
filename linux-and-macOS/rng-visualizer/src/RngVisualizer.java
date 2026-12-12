@@ -49,7 +49,7 @@ public final class RngVisualizer {
             new Views.Scatter(), new Views.Readout()};
     private final Kaleidoscope kaleidoscope = new Kaleidoscope();
     private final MazeWalker maze = new MazeWalker();
-    private final Powerball powerball = new Powerball();
+    private final NumberDraw numberDraw = new NumberDraw();
     private final City city = new City();
     private final NightSky sky = new NightSky();
     private final JTabbedPane tabs = new JTabbedPane();
@@ -187,7 +187,7 @@ public final class RngVisualizer {
         tabs.addTab("Random walk", randomWalk);
         demos.addTab("Kaleidoscope", kaleidoscope);
         demos.addTab("Maze walker", maze);
-        demos.addTab("Powerball", powerball);
+        demos.addTab("Number draw", numberDraw);
         demos.addTab("City", city);
         demos.addTab("Night sky", sky);
         tabs.addTab("SP 800-22", sp80022);
@@ -322,7 +322,7 @@ public final class RngVisualizer {
             }
             deviceInfo.setText("");
             maze.reset();
-            powerball.reset();
+            numberDraw.reset();
             city.reset();
             sky.reset();
             kaleidoscope.reset();
@@ -359,7 +359,7 @@ public final class RngVisualizer {
         maze.show(snapshot);
         sky.offer(snapshot, outcome != null);
         city.offer(snapshot, outcome != null);
-        powerball.offer(snapshot, outcome != null);
+        numberDraw.offer(snapshot, outcome != null);
         kaleidoscope.offer(snapshot, outcome != null);
         if (outcome != null) {
             status.setText(outcome.replace('\n', ' '));
@@ -413,7 +413,7 @@ public final class RngVisualizer {
                 + "  --p N             probability for the biased and sticky sources\n"
                 + "  --kaleidoscope    open on the kaleidoscope tab\n"
                 + "  --maze            open on the maze walker tab\n"
-                + "  --powerball       open on the Powerball tab\n"
+                + "  --draw            open on the number draw tab\n"
                 + "  --city            open on the city tab\n"
                 + "  --sky             open on the night sky tab\n"
                 + "  --lag3d           open on the 3D lag plot tab\n"
@@ -471,8 +471,8 @@ public final class RngVisualizer {
                 showDemo(city);
                 continue;
             }
-            if (option.equals("--powerball")) {
-                showDemo(powerball);
+            if (option.equals("--draw")) {
+                showDemo(numberDraw);
                 continue;
             }
             if (option.equals("--maze")) {

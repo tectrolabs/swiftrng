@@ -19,6 +19,14 @@ interface ByteSource extends AutoCloseable {
 
     Object DEVICE_LOCK = new Object();
 
+    /** The description of one device in a device listing, or null if the listing does not give it. */
+    static String parseDevice(String listing, int device) {
+        Matcher line = Pattern.compile("\\{DevNum=" + device
+                                + " DevModel=(\\S+) DevVer=(\\S+) DevS/N=([^\\s}]+)\\}")
+                .matcher(listing);
+        return line.find() ? line.group(1) + ", version " + line.group(2) + ", S/N " + line.group(3) : null;
+    }
+
     /** Model, version and serial number of a device as reported by "swrng -ld", or null if unavailable. */
     static String describe(File swrng, int device, BooleanSupplier wanted) {
         synchronized (DEVICE_LOCK) {
@@ -32,10 +40,7 @@ interface ByteSource extends AutoCloseable {
                 if (!process.waitFor(20, TimeUnit.SECONDS)) {
                     return null;
                 }
-                Matcher line = Pattern.compile("\\{DevNum=" + device
-                                + " DevModel=(\\S+) DevVer=(\\S+) DevS/N=([^\\s}]+)\\}")
-                        .matcher(new String(process.getInputStream().readAllBytes()));
-                return line.find() ? line.group(1) + ", version " + line.group(2) + ", S/N " + line.group(3) : null;
+                return parseDevice(new String(process.getInputStream().readAllBytes()), device);
             } catch (IOException e) {
                 return null;
             } catch (InterruptedException e) {
@@ -82,11 +87,11 @@ interface ByteSource extends AutoCloseable {
                 }
                 if (current == null) {
                     String found = describeAfterStop(swrng, device);
-                    description.accept(found == null ? "" : found);
                     synchronized (this) {
                         if (closed) {
                             return -1;
                         }
+                        description.accept(found == null ? "" : found);
                         source = current = swiftrng(swrng, mode, device, byteCount);
                     }
                 }
